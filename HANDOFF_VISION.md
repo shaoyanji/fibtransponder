@@ -278,19 +278,10 @@ Or shorter: **"The Language Ear: Analog Tokenization via Fibtransponder Arrays"*
 
 **Proof:** FSVM benchmark stays at ~46-48ns (one XOR is negligible). Classifier benchmark drops to ~10-15ns (read-only).
 
-### Near-term: Second-axis structural calibration (NEXT EXPERIMENT)
+### Near-term: Replicate marker threshold comparisons
 
-**Status:** First axis (adjacency width) proven — see REPORT_STRUCTURAL.md.
-
-**Goal:** Add a second structural parameter (marker threshold or dilation rule) to determine whether the array becomes a true basis set or just redundant variants of one axis.
-
-**Approach:**
-- Hold width variation (w=1, w=2, w=3) as axis 1
-- Vary marker threshold family (powers-of-2≥8, powers-of-3≥9, linear≥16) as axis 2
-- Re-run same prose/code/synthetic corpus
-- Measure orthogonality: do detectors with different 2nd-axis params produce independent class orderings?
-
-**Falsification rule:** If 2nd-axis variation just rescales existing sensitivities without changing class rankings, the array is still a 1-parameter family. If it produces genuinely independent detection profiles, the array is becoming a basis set.
+Run `go run ./cmd/thresholds -extended fileA fileB` on independent samples.
+See §12 for the current results and the scope of the experiment.
 
 ### Medium-term: Axial adjustment loop
 
@@ -370,7 +361,7 @@ Speed is the invariant. Correctness is the constraint. Canonicality is optional.
 The original vision doc overclaimed that `ZobristSeed[]` tables were the calibration mechanism. Controlled experiments proved:
 1. Seed-only calibration produces identical event structures (falsified)
 2. Structural calibration (adjacency width) changes class sensitivity (demonstrated)
-3. The array is now a multi-detector sensor, not a multi-fingerprint wrapper
+3. The claim of independent detectors was later withdrawn (see §11–12)
 
 The authoritative reading: **seeds label trajectories; geometry changes sensitivity.**
 
@@ -389,28 +380,18 @@ The authoritative reading: **seeds label trajectories; geometry changes sensitiv
 
 ## 12. Next Experiments
 
-### Second-axis: marker threshold variation
+### Marker threshold variation
 
-**Canonical sentence:** Width selects locality sensitivity; threshold selects event admission sensitivity.
+The [threshold experiment](REPORT_STRUCTURAL.md#6-marker-thresholds) now
+compares marker rates at fixed width. Dilation rates are a control because
+the adjacency predicate ignores the marker threshold. Widths 1, 2 and 3
+are nested tests of one-run length.
 
-**Design:** Hold seeds fixed, keep width axis (w=1, w=2, w=3), add threshold axis:
-- T₁: powers-of-2 ≥ 8 (current default)
-- T₂: powers-of-3 ≥ 9
-- T₃: linear ≥ 16
-
-**Hygiene rule:** Compare against the already-proven width matrix, not in isolation. Each (width, threshold) pair produces a sensitivity vector over the 3 corpus classes. Measure independence between axes.
-
-**Falsification standard:**
-- **Fail (gain only):** Threshold only rescales each width's existing class ordering. Just louder/quieter copies.
-- **Fail (co-vary):** Width and threshold produce the same family of rankings. Lower effective dimensionality than it appears.
-- **Fail (fragile):** Threshold changes rankings at fixed width, but only on one corpus slice or windowing scheme. Boundary effect, not structural.
-- **Pass (independent axis):** At fixed width, threshold produces stable class-order changes across repeated slices/windowing schemes. Real second structural axis.
-
-**Robustness guard:** A threshold pass only counts as independent if class-order changes are reproducible across more than one corpus slice and more than one windowing scheme. Otherwise it may be a fragile boundary effect.
-
-**Canonical test:** At fixed width, does threshold produce stable class-order changes across repeated slices? Yes → independent structural axis. No → gain/control parameter.
-
-**What to measure:** For each (w, t) pair, produce the sensitivity vector (dil-rate per class). Compute rank correlation between threshold variants at fixed width. If ranks change, threshold is independent. If ranks stay the same with scaled values, threshold is just gain.
+The original three thresholds tie at zero. Shorter linear intervals
+reverse the prose/code ordering in both halves, with varying support
+across windows. The padded controls also show window sensitivity.
+The next test is replication on independent, unpadded streams with the
+intervals and window sizes chosen before measuring them.
 
 ### Later experiments
 - Window width variation: W=4 vs W=6 vs W=8 as another structural axis
