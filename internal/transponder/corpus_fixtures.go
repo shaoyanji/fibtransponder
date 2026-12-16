@@ -1,5 +1,7 @@
 package transponder
 
+import "bytes"
+
 // Corpus fixtures for the published reports.
 //
 // These live in the package rather than in a test file because REPORT_CORPUS.md
@@ -126,5 +128,24 @@ func CorpusClasses() []CorpusClass {
 		{"prose", CorpusProse},
 		{"code", CorpusCode},
 		{"synthetic", CorpusSynthetic},
+	}
+}
+
+// PaddedCorpusClasses reproduces the paper's marker experiment. The inserted
+// zero blocks deliberately give each class a different run-length distribution.
+func PaddedCorpusClasses() []CorpusClass {
+	middle := func(data []byte, zeros int) []byte {
+		half := len(data) / 2
+		return bytes.Join([][]byte{data[:half], data[half:]}, make([]byte, zeros))
+	}
+	mixed := bytes.Join([][]byte{
+		CorpusProse, make([]byte, 32),
+		CorpusCode, make([]byte, 16),
+		CorpusSynthetic, make([]byte, 8),
+	}, nil)
+	return []CorpusClass{
+		{"prose+zeros", middle(CorpusProse, 64)},
+		{"code+zeros", middle(CorpusCode, 128)},
+		{"mixed", mixed},
 	}
 }

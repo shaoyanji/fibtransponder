@@ -88,7 +88,7 @@ What does **not** survive:
   their sketch fingerprints differ.
 - Any claim that width and threshold are orthogonal axes, or that the array
   spans a 2-dimensional parameter space. Width is nested by construction and
-  the threshold axis is untested on these corpora (no markers fire at all).
+  the original three threshold families emit zero markers on these corpora.
   See `docs/SPEC.md` §8.
 
 The prose/code shift is also partly an ASCII-encoding artifact: the w=2/w=3
@@ -103,10 +103,73 @@ selects independent frequency bands — but the analogue here is a set of
 ordered thresholds on one variable, not independent resonances. Treat the
 analogy as motivation, not evidence.
 
+## 6. Marker thresholds
+
+The longest zero run in each original sample is seven bits. The original
+grid pairs widths 1, 2 and 3 with powers of two starting at 8, powers of three
+starting at 9 and multiples of 12. All nine configurations emit zero markers.
+The exploratory sweep adds multiples of 4 through 8 and 16. Only intervals
+4 through 7 fire on the original samples.
+
+| Interval | Prose markers / 8056 bits | Code markers / 9480 bits | Synthetic markers / 12288 bits |
+|---|---:|---:|---:|
+| 4 | 318 | 443 | 1344 |
+| 5 | 182 | 241 | 1152 |
+| 6 | 159 | 147 | 960 |
+| 7 | 4 | 50 | 768 |
+
+Code has a higher marker rate than prose at intervals 4, 5 and 7.
+Prose leads at 6. Synthetic leads at all four intervals. Each comparison
+below has whole-stream Kendall τ-b of 1/3 across the three classes.
+
+| Interval pair | Halves reproducing the prose/code reversal | 1024-bit windows | 2048-bit windows |
+|---|---:|---:|---:|
+| 4 vs 6 | 2/2 | 5/7 | 2/3 |
+| 5 vs 6 | 2/2 | 2/7 | 1/3 |
+| 6 vs 7 | 2/2 | 4/7 | 2/3 |
+
+The padded control inserts 64 zero bytes halfway through prose and 128
+halfway through code. Mixed input concatenates prose, code and synthetic
+with 32, 16 and 8 zero bytes respectively after each segment. Powers of two
+produce 7, 8 and 15 markers in those three streams, and powers of three
+produce 4, 5 and 9. The prose/code **rates** reverse across those families,
+but the reversal occurs in only one half and in 0/8 and 0/4 paired windows.
+Padding directly changes the run distribution. These small samples leave
+detector independence open.
+
+### Reproduction
+
+```sh
+go run ./cmd/thresholds
+go run ./cmd/thresholds -extended
+go run ./cmd/thresholds -extended -padded
+go test ./internal/transponder -run 'TestSecondAxis|TestThreshold' -count=1 -v
+```
+
+To compare your own files, run `go run ./cmd/thresholds -extended fileA fileB`.
+Each path labels one nonempty byte stream. The CLI loads the inputs in memory,
+reads bits most significant first and starts each stream with fresh default seeds.
+The JSON stores dilation counts and rates by width and marker counts and rates
+by threshold. The runner checks that all cells sharing a width agree on
+dilations, and all cells sharing a threshold agree on markers at each snapshot.
+
+For each threshold pair, `kendallTauB` measures agreement across class pairs
+and is `null` when either threshold ties all classes. A reversal requires
+strictly opposite rate orderings. `higherFirst` and `higherSecond` identify
+the leading class under each threshold for that pair of classes.
+
+The runner splits each stream at its own bit midpoint and separately compares
+nonoverlapping windows from bit zero. Runs carry across boundaries. A marker
+belongs to the interval containing its triggering bit. Whole-stream and half
+rates include tails. Window comparisons use only complete windows present in
+both streams. The conservative `repeated` flag requires the same direction in
+both halves and every paired window, with at least two windows at each size.
+Ties count against repetition. The window sizes reuse data, so these counts
+measure sensitivity to boundaries and supply no independent replications.
+
 ---
 
 **One-line:** Seeds label trajectories; width thresholds 1-run length.
 
 *Generated: 2026-03-14 20:41 CET · verdicts revised after width-nesting
 assertion and v1 sketch fold fix*
-

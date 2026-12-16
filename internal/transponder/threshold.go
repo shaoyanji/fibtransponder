@@ -36,7 +36,7 @@ type MarkerThresholdConfig struct {
 	Min    uint64 // minimum zero run length (only meaningful for Linear)
 }
 
-// Default threshold configs matching HANDOFF_VISION.md section 12.
+// Thresholds used in the original and padded corpus experiments.
 var (
 	ThresholdDefault = MarkerThresholdConfig{Family: PowersOf2}
 	ThresholdPow3    = MarkerThresholdConfig{Family: PowersOf3}
@@ -156,14 +156,20 @@ func NewJointArray(cals []JointCalibration) *JointArray {
 	return arr
 }
 
+// advance lets windowed experiments sample the counters only at boundaries.
+func (a *JointArray) advance(b uint8) {
+	for i := range a.Transponders {
+		t := &a.Transponders[i]
+		t.State, _ = StepFull(t.State, b, t.Width, t.Thresh)
+	}
+}
+
 // Step feeds one bit to all joint transponders.
 func (a *JointArray) Step(b uint8) []Result {
+	a.advance(b)
 	results := make([]Result, len(a.Transponders))
 	for i := range a.Transponders {
 		t := &a.Transponders[i]
-		var evs []fsvm.Event
-		t.State, evs = StepFull(t.State, b, t.Width, t.Thresh)
-		_ = evs
 		results[i] = Result{
 			Name:      t.Name,
 			Dilations: t.State.Dilations,

@@ -466,67 +466,36 @@ same local bit pattern recurs, its descriptors cluster in L1 space.
 
 ## 6. Structural Calibration Independence (Formal)
 
-### Definition
+### Event counts and rank comparisons
 
-Two structural parameters A and B are **independent** if, for a fixed
-corpus C = {c₁, c₂, ..., cₖ}:
-
-```
-∀a ∈ values(A): rank_B(c₁, c₂, ..., cₖ) is constant across values of B
-```
-
-and
+For a bitstream with maximal one-run lengths `u` and zero-run lengths `z`,
+the joint array computes
 
 ```
-∀b ∈ values(B): rank_A(c₁, c₂, ..., cₖ) is constant across values of A
+D(w) = sum over u of max(0, u - w)
+M(T) = sum over z of |{ t in T : 1 <= t <= z }|
 ```
 
-...producing DIFFERENT rank orderings. That is:
-- At fixed width, threshold changes class rankings
-- At fixed threshold, width changes class rankings
-- The two effects are not redundant
+For a linear interval k, each zero run contributes floor(z/k) markers.
+The power families count each qualifying power once per run. Dilation counts
+are non-increasing with width. Marker counts depend on the zero runs and the
+chosen family. These separate update rules alone tell us little about
+statistical dependence across streams.
 
-### Withdrawn (previously "Proven from second-axis experiment")
+### Withdrawal of the independence claim
 
-The ranking table above was read as establishing that threshold is independent
-of width. It does not, for two reasons.
+The original three marker families tie at zero on all three original
+samples. The shorter linear intervals and padded controls produce strict
+class-order reversals, but those reversals vary by window. The
+[threshold experiment](../REPORT_STRUCTURAL.md#6-marker-thresholds)
+reports counts and the repetition criterion.
 
-**1. Width is a nested threshold, not a free axis.** `Width1/2/3`
-(`internal/transponder/threshold.go:96-110`) test for 1-runs of length >= 2/3/4.
-The event sets are nested:
-
-```
-{run >= 4}  ⊆  {run >= 3}  ⊆  {run >= 2}
-```
-
-so dilation counts are non-increasing in width for every possible input.
-`TestStructuralCalibration` asserts this over 2000 randomized streams (zero
-violations). The class-ranking shift at w=1 vs w=2/w=3 is a consequence of the
-nesting. Width is one scalar read at three ordered thresholds, so there is no
-gain-vs-selectivity trade-off to be independent *of*.
-
-**2. The threshold axis is untested on these corpora.** Marker counts are zero
-across all 9 (width, threshold) configurations and all 3 classes. The ranking
-table above therefore rests on counts of 4, 5 and 9 markers in total -- three
-document-level classes, one document each. `TestSecondAxisCalibration` now
-asserts the zero-marker precondition, so a future corpus that does produce
-markers will fail loudly instead of silently re-entering the dead analysis.
-
-Separately, `StepFull`'s dilation branch never reads `thresh`, so dilation rate
-is *identically* invariant across thresholds at fixed width. That is a property
-of the code, not a measurement, and was previously reported as a confirmed
-experimental result.
-
-### Revised statement for array design
-
-An array parameterized by (width, threshold) spans a 2-dimensional *parameter*
-space, but the width dimension is a nested threshold on one latent variable
-(1-run length) and the threshold dimension currently produces no measurable
-effect. Each (w, t) pair does give a distinct event-rate profile, but the
-array is not established as a basis of independent detectors.
-
-**Open question:** whether any calibration parameter can be made genuinely
-independent of 1-run length. This is future work and is unclaimed.
+For two thresholds, let C and D count concordant and discordant pairs of
+classes by whole-stream marker rate. Let U and V count pairs with a strict
+ordering under each respective threshold. The report computes Kendall
+τ-b as `(C - D) / sqrt(U * V)` when both counts are positive. A tie contributes
+to neither C nor D. An all-tied threshold makes τ-b undefined. A discordant
+pair shows a change in rate ordering. Detector independence remains open.
 
 ---
 

@@ -149,10 +149,12 @@ latent variable (1-run length), not a second free parameter, and no
 
 Likewise, the threshold axis does not affect adjacency detection at all:
 `StepFull`'s dilation branch never reads `thresh`. That invariance is a
-property of the code, not an experimental finding. The marker threshold is
-**untested** on the corpora in this repo — none produce zero runs long enough to
-trigger any marker family, so no independence conclusion can be drawn from it
-(`TestSecondAxisCalibration` asserts this precondition).
+property of the code. Conversely, the marker branch reads only the zero run
+and threshold configuration. `TestSecondAxisCalibration` asserts zero markers
+on the original three samples for powers of two starting at 8, powers of
+three starting at 9 and multiples of 12. Shorter linear intervals produce
+markers and some class order changes. See the
+[window comparisons](../REPORT_STRUCTURAL.md#6-marker-thresholds).
 
 ## 9. Rich features (optional)
 

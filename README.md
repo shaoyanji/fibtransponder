@@ -14,7 +14,7 @@
 - The FSVM is the contribution.
 - Seed-only calibration is falsified.
 - Adjacency width is an **ordered threshold**, not an independent detector axis.
-- Threshold is a planned second axis, **untested** — no markers fire on current corpora.
+- Short marker intervals change how the original samples rank, but the reversals vary across windows. See [the threshold experiment](REPORT_STRUCTURAL.md#6-marker-thresholds).
 
 ## What this repo currently proves
 
@@ -26,7 +26,7 @@
 ## What is not claimed
 
 - **Width is not an independent axis.** `Width1/2/3` test 1-runs of length >= 2/3/4, so the event sets are nested and dilation counts are non-increasing in width for *every* input. This is asserted on 2000 randomized streams by `TestStructuralCalibration`. No "orthogonal axes", "multi-detector sensor", or "2-dimensional parameter space" claim is made. The earlier version of this README and of `REPORT_STRUCTURAL.md` did make one; both are withdrawn.
-- **Threshold calibration is untested, not merely unproven.** Marker counts are zero across all 9 (width, threshold) configurations on all three corpora, so no independence conclusion can be drawn. `TestSecondAxisCalibration` asserts this precondition.
+- **Threshold independence remains open.** All nine original configurations emit zero markers on prose, code and synthetic input. The extended experiment finds three pairwise rank reversals on those samples. Each fails to repeat in at least one window.
 - **The sketch has no collision guarantee.** It is a parity function over a 128-symbol alphabet, so ~1.5% of random streams of length 1..200 collide and an all-zero stream yields only 2 distinct sketches at any length. The former "2^-64 collision probability" figure was wrong and is withdrawn. See `docs/SPEC.md` §7 "Not claimed".
 - `classify_results.json` is generated output, is not tracked, and must not be cited: it has no train/test split, its `n_transponders` field is never assigned, and `cmd/classify` imports no fibtransponder package. See the header of `cmd/classify/main.go`.
 - This release does not claim tokenizer replacement, transformer replacement, or agent superiority.
@@ -47,7 +47,13 @@ Then read:
 
 ## Status
 
-`v0.1.1` is a polish/sync release that keeps the `v0.1.0` claim boundaries intact while aligning public-facing docs and licensing. It packages no new scientific result. Second-axis threshold work remains future work and is not included in the claims of this release.
+`v0.1.1` is a polish/sync release that keeps the `v0.1.0` claim boundaries intact while aligning public-facing docs and licensing. The marker threshold experiment is subsequent, unreleased work.
+
+## Compare marker thresholds
+
+Run `go run ./cmd/thresholds -extended` for a JSON report on the original samples.
+Add `-padded` for the paper's padded controls or supply two or more file paths to compare raw streams.
+Omit `-extended` to reproduce the original three thresholds at widths 1, 2 and 3.
 
 ## Canonical checks
 
