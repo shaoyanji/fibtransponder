@@ -5,14 +5,16 @@ Pages by `.github/workflows/pages.yml`.
 
 ## The one thing to understand
 
-**Every number on this site is computed by this repository's own Go, compiled to
-WebAssembly at build time.** There is no JavaScript re-implementation of any
-algorithm and no recorded JSON fixture anywhere in the project.
+**The six interactive demos call this repository's Go code in the browser.**
+Go is compiled to WebAssembly at build time; the live results are computed when
+the demos run. Some demos also display published reference values alongside the
+live results, such as the width comparison from `REPORT_STRUCTURAL.md`.
 
-That is a deliberate constraint. A portfolio site that hard-codes its numbers
-rots: change the code, forget the figure, and the page becomes a lie. Here there
-is nothing stored to rot, so if a number on the page disagrees with the
-repository, a Go test fails first.
+The headline figures in `src/pages/index.astro` (including the Go test and
+benchmark counts) and the benchmark results in `src/pages/method.astro` are
+static. Go tests check the shim and selected reference results, not the
+figures written into the Astro pages. Update those figures manually when
+their sources change.
 
 The shim is `../internal/wasmapi` — plain Go, no `syscall/js`, unit tested
 natively as part of `make ci`. The js-only wrapper is `../cmd/fibwasm`.
@@ -44,10 +46,13 @@ public/wasm/                 build output, gitignored
 
 ## Commands
 
+From the repository root, with Go 1.25.7 or newer and Node.js (CI uses Node 22):
+
 ```bash
-make wasm            # from the repo root: build the WebAssembly module
-npm install          # once
-npm run dev          # dev server; the wasm is already in public/
+make wasm            # build the WebAssembly module
+cd portfolio
+npm ci               # install the locked dependencies
+npm run dev          # dev server at /fibtransponder/; stop before the next command
 npm run build        # → dist/
 npm run preview      # serve dist/ with the deployed base path
 ```
@@ -58,8 +63,8 @@ artifact lands in `public/wasm/`, which is gitignored because it is build output
 ## Conventions worth knowing before editing
 
 **uint64 crosses the wire as a decimal string, never a JSON number.** JavaScript
-numbers are float64 and lose integer precision above 2⁵³, which every sketch in
-this repository exceeds. The `U64` type in the shim refuses a bare number for
+numbers are float64 and cannot represent all integers above 2⁵³, which sketches
+can exceed. The `U64` type in the shim refuses a bare number for
 exactly this reason, and `internal/wasmapi`'s tests pin the round trip. Never
 `Number()` a sketch; use `toBigInt()` from `lib/fib.ts`.
 
@@ -92,7 +97,7 @@ its own, in any motion preference. The demo is there when the visitor wants it.
 
 ## Verification performed
 
-- 34 Go tests in `internal/wasmapi`, plus the repository's own `make ci`
+- Native Go tests in `internal/wasmapi`, included in the repository's `make ci`
 - All ten pages driven headless: no console errors, no page errors
 - Every demo exercised for real values, not just rendering — including the
   u64-as-string path, the live falsification, and the compression ratios

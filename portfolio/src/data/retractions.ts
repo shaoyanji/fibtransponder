@@ -43,7 +43,7 @@ export const retractions: Retraction[] = [
     withdrawnBecause:
       'Width is an ordered threshold on one latent variable, not a free parameter. There is no gain-versus-selectivity trade-off to calibrate over. The threshold axis does not even affect adjacency detection, because the dilation branch never reads it.',
     nowClaim:
-      'Width is one scalar read at three thresholds. The threshold axis is untested on these corpora, because no marker fires on any of them.',
+      'Width is an ordered threshold. The original marker settings produced no markers; shorter intervals produced rank reversals that did not repeat across all windows. Independence remains open.',
     pinnedAt: 'internal/transponder — TestStructuralCalibration, TestSecondAxisCalibration',
   },
   {
@@ -63,7 +63,7 @@ export const retractions: Retraction[] = [
     withdrawnBecause:
       'The number measured a heuristic on its own tuning data. It said nothing about the transponder.',
     nowClaim:
-      'The generated output is not tracked and must not be cited. The honest experiment is in internal/transponder, and it currently reports byte features beating FSVM features.',
+      'The checked-in demonstration output is not evidence. The experiment in internal/transponder reports byte features beating FSVM features.',
     pinnedAt: 'cmd/classify/main.go — the header says so',
   },
   {

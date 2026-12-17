@@ -12,8 +12,9 @@
 - [x] Implement predicate semantics for `Revalidate*` (`revalidate.go`, 6 predicates)
 - [x] Implement `ApplyDelta` + `ApplyDeltaTarget` + `ApplyDeltaMerge` (`apply.go`)
 - [x] Implement all 8 invariant conformance tests (`conformance_test.go`)
-- [x] Implement all 12 benchmark variants (classifier + queue)
-- [ ] Wire CI targets for conformance + benchmarks
+- [x] Implement classifier and queue benchmarks
+- [x] Run conformance in `make ci`
+- [ ] Run benchmarks in CI (currently available locally via `make bench`)
 
 ## Chore — Codex mechanical-only pass (deferred)
 - [ ] Run Codex with the mechanical guardrails prompt (spec-to-code only; no semantic invention)

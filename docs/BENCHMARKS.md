@@ -14,8 +14,8 @@ go test -run=XXX -bench=. -benchmem -benchtime=1s -count=1 ./internal/...
 ```
 
 All packages reported `ok`. These are VM numbers from a single run, so read them
-as indicative of the shape rather than as a citable figure; the sections below are
-the earlier measurements on the host above and are kept as history.
+as indicative of the shape rather than as a citable figure; the sections below
+the VM comparison preserve the earlier AMD EPYC 7763 / Go 1.25 baseline.
 
 | Benchmark | ns/op | B/op | allocs/op | earlier |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ factor, on either host.
 - ~2.5× faster per bit than bit-by-bit v2 (~35 ns/op) for bulk throughput
 
 ## Proprioceptive calibration
-- Benchmark: `internal/calibration.BenchmarkStepWord64Adaptive`
+- Benchmark: `internal/calibration.BenchmarkAdaptiveArrayStepWord64`
 - Result: `BenchmarkAdaptiveArrayStepWord64` ~2176 ns/op per 64-bit word across the
   default 7-transponder array, 192 B/op, 1 alloc/op (the Result slice)
 - Same as non-adaptive per-transponder cost; calibration fires every 256 bits (configurable)

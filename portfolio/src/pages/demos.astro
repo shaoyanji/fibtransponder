@@ -6,20 +6,19 @@ import { demos } from '../data/demos';
 
 <Base
   title="Demos — fibtransponder"
-  description="Six interactive demos, each calling this repository's Go compiled to WebAssembly. No JavaScript re-implementations, no recorded screenshots."
+  description="Six interactive demos, each calling this repository's Go compiled to WebAssembly for live results."
   kicker="Interactive"
 >
   <header class="page-head">
-    <h1>Six demos, no pre-baked data</h1>
+    <h1>Six demos, live results</h1>
     <p class="lede measure">
-      Every figure on this site is produced by <strong>this repository's own Go code</strong>,
-      compiled to WebAssembly at build time. There is no JavaScript re-implementation of any
-      algorithm and no recorded JSON fixture anywhere in the project.
+      These demos call <strong>this repository's own Go code</strong>, compiled to WebAssembly
+      at build time. The browser computes live results and can show them alongside published
+      reference values, as in the width comparison.
     </p>
     <p class="measure">
-      That has a cost — a 1 MB brotli download, paid only on these pages — and a benefit: a number
-      cannot go stale, because there is nothing stored to go stale. The same golden values that
-      <code>make ci</code> asserts on in Go are what the page renders.
+      The WebAssembly module loads when a demo needs it. <code>make ci</code> tests the Go shim
+      and selected reference results, not every figure displayed on the site.
     </p>
   </header>
 
@@ -41,8 +40,8 @@ import { demos } from '../data/demos';
       </li>
       <li>
         Every <code>uint64</code> crosses as a <strong>decimal string</strong>, never a JSON
-        number. JavaScript numbers are float64 and lose integer precision above 2⁵³, which every
-        sketch here exceeds; a round-trip test in Go pins this.
+        number. JavaScript numbers cannot represent all integers above 2⁵³, which sketches can
+        exceed; a round-trip test in Go pins the string format.
       </li>
       <li>
         A failure comes back as a coded envelope (<code>input_too_large</code>,
