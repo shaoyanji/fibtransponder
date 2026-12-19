@@ -7,10 +7,10 @@ import { retractions } from '../data/retractions';
 import { withBase } from '../lib/url';
 
 const headline = [
-  { value: '30', unit: 'ns/bit', label: 'Core step, 0 allocs', tone: 'verified' as const },
+  { value: '30', unit: 'ns/bit', label: 'Core step, 0 counted allocs/op', tone: 'verified' as const },
   { value: '96', unit: 'B', label: 'State size, pinned by test', tone: 'verified' as const },
   { value: '14', unit: 'ns/bit', label: 'Word-level fast path', tone: 'verified' as const },
-  { value: '177', unit: 'tests', label: 'Plus 57 benchmarks', tone: 'verified' as const },
+  { value: '258', unit: 'tests', label: 'Plus 58 benchmarks', tone: 'verified' as const },
 ];
 
 /*
@@ -40,8 +40,8 @@ const sunburst = Array.from({ length: RAYS }, (_, i) => {
 
 <Base
   title="fibtransponder — a Fibonacci-radix streaming state machine, and what I got wrong"
-  description="A measurement-first research substrate: ~30 ns per bit, zero allocations, 96-byte state. Includes the claims I withdrew and the bugs I found in my own code."
-  kicker="Research substrate · Go 1.25 · MIT"
+  description="A measurement-first research substrate: ~30 ns per bit in a baseline benchmark and a 96-byte state. Includes the claims I withdrew and the bugs I found in my own code."
+  kicker="Research substrate · Go 1.25.7+ · MIT"
 >
   <!-- ── Hero ─────────────────────────────────────────────────────────── -->
   <section class="hero">
@@ -118,7 +118,8 @@ const sunburst = Array.from({ length: RAYS }, (_, i) => {
   </section>
 
   <p class="srcnote measure">
-    All figures measured on AMD EPYC 7763, Go 1.25, and re-measured after the sketch fold fix.
+    Timings are from the AMD EPYC 7763 / Go 1.25 benchmark baseline after the sketch fold fix.
+    Counts are top-level Go test and benchmark functions.
     <a href={withBase('/method#benchmarks')}>Method and caveats →</a>
   </p>
 
@@ -156,9 +157,8 @@ const sunburst = Array.from({ length: RAYS }, (_, i) => {
 
   <section aria-label="Demos">
     <p class="measure lede">
-      Six demos. Each one calls this repository's Go code compiled to WebAssembly — not a
-      JavaScript re-implementation, not a recorded screenshot. If a number on this site disagrees
-      with the repository, the tests fail.
+      Six demos. Each one calls this repository's Go code compiled to WebAssembly to compute live
+      results. The headline figures above are static, not computed by the demos.
     </p>
 
     <ul class="demo-grid">

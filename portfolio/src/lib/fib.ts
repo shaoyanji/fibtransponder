@@ -2,15 +2,14 @@
    The one place the browser talks to Go.
    ============================================================================
 
-   Everything on this site that shows a number is showing a number produced by
-   this repository's own code, compiled to WebAssembly. There is no JavaScript
-   re-implementation of any algorithm and no pre-baked JSON fixture.
+   The interactive demos use this module to compute live results with Go,
+   compiled to WebAssembly.
 
    Consequences that shape this module:
 
    - uint64 crosses the boundary as a DECIMAL STRING, never a JSON number.
-     JavaScript numbers are float64 and lose integer precision above 2^53, which
-     every sketch in this repo exceeds. Never JSON.parse a sketch into a Number.
+     JavaScript numbers cannot represent all integers above 2^53, which sketches
+     can exceed. Never JSON.parse a sketch into a Number.
      The shim's U64 type refuses a bare number for exactly this reason, and
      internal/wasmapi's tests pin the round trip.
 

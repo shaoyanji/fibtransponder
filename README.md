@@ -2,7 +2,7 @@
 
 ![fibtransponder: a spiral-wound antenna broadcasting Fibonacci rings](https://res.cloudinary.com/de1eajx01/image/upload/f_auto,q_auto,w_1200/assets/repos/fibtransponder)
 
-[![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.25.7%2B-00ADD8?logo=go)](https://go.dev/)
 [![Status](https://img.shields.io/badge/status-v0.1.1%20public%20surface%20sync-blue)](#status)
 [![Spec](https://img.shields.io/badge/spec-docs%2FSPEC.md-blue)](docs/SPEC.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -28,7 +28,7 @@
 - **Width is not an independent axis.** `Width1/2/3` test 1-runs of length >= 2/3/4, so the event sets are nested and dilation counts are non-increasing in width for *every* input. This is asserted on 2000 randomized streams by `TestStructuralCalibration`. No "orthogonal axes", "multi-detector sensor", or "2-dimensional parameter space" claim is made. The earlier version of this README and of `REPORT_STRUCTURAL.md` did make one; both are withdrawn.
 - **Threshold independence remains open.** All nine original configurations emit zero markers on prose, code and synthetic input. The extended experiment finds three pairwise rank reversals on those samples. Each fails to repeat in at least one window.
 - **The sketch has no collision guarantee.** It is a parity function over a 128-symbol alphabet, so ~1.5% of random streams of length 1..200 collide and an all-zero stream yields only 2 distinct sketches at any length. The former "2^-64 collision probability" figure was wrong and is withdrawn. See `docs/SPEC.md` §7 "Not claimed".
-- `classify_results.json` is generated output, is not tracked, and must not be cited: it has no train/test split, its `n_transponders` field is never assigned, and `cmd/classify` imports no fibtransponder package. See the header of `cmd/classify/main.go`.
+- The checked-in `classify_results.json` is demonstration output, not evidence: `cmd/classify` has no train/test split, never assigns the `n_transponders` field, and imports no fibtransponder package. See the header of `cmd/classify/main.go`.
 - This release does not claim tokenizer replacement, transformer replacement, or agent superiority.
 - This release does not claim that the current sketch is a sufficient semantic identity mechanism on its own.
 - This release does not claim broad convergence or proprioceptive control results beyond what is directly documented in this repo.
@@ -57,7 +57,7 @@ Omit `-extended` to reproduce the original three thresholds at widths 1, 2 and 3
 
 ## Canonical checks
 
-The boring release check is:
+The boring release check requires Go 1.25.7 or newer, as specified in `go.mod`:
 
 ```bash
 make ci

@@ -84,14 +84,12 @@ This is a practical non-issue: no physical system produces 2^64 bits.
 
 ### Event allocation
 
-Each Step may emit 0, 1, or 2 events (DILATE and/or MARKER).
-The event slice is allocated by the caller or by Go's append on a nil slice.
-For ≤ 2 elements, Go allocates from the stack (no heap allocation).
-The event slice does not grow beyond 2 elements per call.
+Each core `Step` emits at most one event: a DILATE requires a one bit and a
+MARKER requires a zero bit. The returned event slice is nil if neither fires.
 
 ---
 
-## 3. Zero Heap Allocation
+## 3. Bounded Heap Allocation
 
 ### Theorem (narrowed)
 `Step` performs zero *counted* heap allocations per call on the benchmark
@@ -113,15 +111,13 @@ pattern (the pattern emits ~1 event per 5 bits). An earlier revision claimed
 `0 B/op` and attributed the event allocation to a compiler stack-allocation
 optimization; Go does not apply that optimization to a returned slice.
 
-### Why the compiler can prove this
+### Why the cost is bounded
 
-1. **Value receiver:** `State` is passed by value (96 bytes; it no longer fits
-   a small register set, so it is passed on the stack). No pointer escape.
+1. **Value parameter:** `Step` takes and returns a fixed-size `State` value.
 
-2. **Bounded append:** `evs` starts as `var evs []Event` (nil slice).
-   The first `append` for ≤ 2 elements allocates from the stack-local
-   backing array. The Go compiler (1.21+) recognizes this pattern and
-   elides the allocation.
+2. **Bounded append:** `evs` starts as a nil slice. One bit can emit either a
+   marker or a dilation, but not both. The returned slice only needs backing
+   storage on the event path.
 
 3. **No interface values:** No `interface{}` conversions, no reflection.
    All types are concrete.
@@ -509,7 +505,7 @@ pair shows a change in rate ordering. Detector independence remains open.
 | StepV2 | O(1), ~35ns | O(1), 96 bytes | 0 counted (~3 B/op amortized) |
 | BitRope Append | O(1), ~15ns | O(n) amortized | 0 |
 | Array Step (k transponders) | O(k) | O(k × 96) | O(k) for Result slice |
-| Descriptor Extract | O(1), ~820ns | O(1), 64-byte window | 0 |
+| Descriptor Extract | O(1), ~820ns | O(1), 64-bit window | 0 |
 | Descriptor Distance | O(1), ~15ns | O(1) | 0 |
 | FeatureBuffer Match (n=1000) | O(n), ~200ns | O(n × 96) | 0 |
 | session.ProcessBits (4096 bits) | ~12ms total (~2.8us/bit) | O(n) | ~100k allocs per 4096 bits |

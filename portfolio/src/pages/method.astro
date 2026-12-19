@@ -11,14 +11,14 @@ interface Bench {
 }
 
 const benches: Bench[] = [
-  { name: 'fsvm.BenchmarkStep', cost: '~30 ns/bit', allocs: '0', note: 'Zobrist sketch folded into the core step' },
-  { name: 'fsvm.BenchmarkStepV2', cost: '~35 ns/bit', allocs: '0', note: 'Avalanche mixer, richer folding' },
+  { name: 'fsvm.BenchmarkStep', cost: '~30 ns/bit', allocs: '0', note: 'Zobrist fold; ~3 B/op amortized for events' },
+  { name: 'fsvm.BenchmarkStepV2', cost: '~35 ns/bit', allocs: '0', note: 'Avalanche mixer; ~3 B/op amortized for events' },
   { name: 'fsvm.BenchmarkStepWord64V2', cost: '~14 ns/bit', allocs: '0', note: '~887 ns per 64-bit word, the bulk path' },
   { name: 'fsvm.BenchmarkStepWithExtractor', cost: '~97 ns/bit', allocs: '0', note: 'Sparse: only charged when an event fires' },
   { name: 'fsvm.BenchmarkExtractorExtract', cost: '~820 ns', allocs: '0', note: '256-bit descriptor from a 64-bit window' },
   { name: 'fsvm.BenchmarkDescriptorDistance', cost: '~15 ns', allocs: '0', note: 'L1 over 32 bytes' },
   { name: 'deltaqueue.BenchmarkClassify', cost: '~55 ns', allocs: '0', note: '52-byte derived delta, heap-free' },
-  { name: 'calibration.BenchmarkStepWord64Adaptive', cost: '~2176 ns/word', allocs: '1', note: '7-transponder array; calibrates every 256 bits' },
+  { name: 'calibration.BenchmarkAdaptiveArrayStepWord64', cost: '~2176 ns/word', allocs: '1', note: '7-transponder array; calibrates every 256 bits' },
   { name: 'signal/wht.BenchmarkFWHT1024', cost: '~23.6 µs', allocs: '1', note: 'Walsh-Hadamard, 1024 points' },
   { name: 'signal/fft.BenchmarkFFT1024', cost: '~60.1 µs', allocs: '0', note: 'Radix-2 Cooley-Tukey, after buffer reuse' },
   { name: 'bitrope.BenchmarkAppendBit', cost: '~14.8 ns/bit', allocs: '0', note: 'Append-only packed bit rope' },
@@ -27,15 +27,15 @@ const benches: Bench[] = [
 
 <Base
   title="Method — fibtransponder"
-  description="The state machine, its complexity bounds, the benchmarks with their host named, and how to reproduce every number on this site."
+  description="The state machine, its complexity bounds, the recorded benchmark baseline, and commands for checking the current code."
   kicker="Specification and measurement"
 >
   <header class="page-head">
     <h1>Method, and how to check it</h1>
     <p class="lede measure">
-      Every figure on this site comes from the same repository the demos run. This page states the
-      state machine precisely, names the hardware behind each benchmark, and gives the commands to
-      reproduce all of it.
+      The demos compute live results through Go/WASM. This page describes the state machine,
+      records a benchmark baseline, and shows how to check the current code and run the benchmarks
+      on your own hardware.
     </p>
   </header>
 
@@ -63,24 +63,25 @@ const benches: Bench[] = [
 
     <div class="spec__col">
       <h2>Step</h2>
-      <p class="prose">On each bit <code>b</code>, in this order and no other work:</p>
+      <p class="prose">The core v1 step masks <code>b</code> to one bit and increments <code>BitsProcessed</code>, then:</p>
       <ol class="steps">
         <li>
           If <code>b = 0</code>, increment <code>ZeroRun</code>. If it crosses a power of two at or
-          above 8, emit <span class="tag tag-verified">MARKER</span>.
+          above 8, count and emit <span class="tag tag-verified">MARKER</span>. Otherwise, if
+          <code>b = 1</code>, reset <code>ZeroRun</code>.
         </li>
         <li>
-          If <code>LastBit = 1</code> and <code>b = 1</code>, increment <code>R</code> and emit
+          If <code>LastBit = 1</code> and <code>b = 1</code>, increment <code>R</code> and count and emit
           <span class="tag tag-retract">DILATE</span>.
         </li>
         <li>Set <code>LastBit = b</code>, then <code>W = ((W &lt;&lt; 1) | b) &amp; 0x3F</code>.</li>
         <li>XOR the sketch with <code>SketchTerm(Seeds, b, W)</code>.</li>
       </ol>
       <p class="prose">
-        No allocation, no branching on anything the caller controls, no I/O. Dilation rescales
+        The work is bounded per bit, with no I/O and at most one returned event. Dilation rescales
         semantic indices <em>retrospectively</em> — the indices become
         <code>i &lt;&lt; R</code> — but no zeros are ever materialised, so the storage cost of a
-        dilation event is one increment.
+        dilation event does not grow with the length of the stream.
       </p>
     </div>
   </section>
@@ -120,10 +121,10 @@ const benches: Bench[] = [
 
   <section id="benchmarks">
     <p class="prose measure">
-      Host: <strong>AMD EPYC 7763 64-Core</strong>, Go 1.25, <code>CGO_ENABLED=0</code>. Every figure
-      was re-measured after the sketch fold fix; earlier revisions cited an unnamed Celeron N3010
-      and Pentium N4200 without attributing individual results, and those numbers were
-      <strong>deleted rather than kept</strong>.
+      This static table records the post-sketch-fix baseline on an
+      <strong>AMD EPYC 7763 64-Core</strong> with Go 1.25 and <code>CGO_ENABLED=0</code>.
+      <code>docs/BENCHMARKS.md</code> also records a later VM run; timings and the classifier cost
+      breakdown differ by host.
     </p>
 
     <div class="bench__scroll" tabindex="0" role="region" aria-label="Benchmark table, scrollable">
@@ -153,11 +154,10 @@ const benches: Bench[] = [
     </div>
 
     <p class="prose measure">
-      On the classifier's cost breakdown, which is the most useful of these because it shows where
-      the time actually goes: auxiliary buckets ~33 ns (60%), the steps-since loop ~9.5 ns (17%),
-      struct copy and control flow ~11 ns (21%), and the sketch read <strong>0.65 ns</strong>
-      (1%). Handling the sketch is no longer a cost factor — the win from folding it into the core
-      instead of a sidecar was real and is now measurable.
+      On the baseline host, auxiliary buckets took ~33 ns (60%), the steps-since loop ~9.5 ns
+      (17%), struct copy and control flow ~11 ns (21%), and the sketch read
+      <strong>0.65 ns</strong> (1%). Auxiliary buckets did not dominate in the later VM run, but
+      the sketch read remained a small share of the total.
     </p>
   </section>
 
@@ -167,7 +167,8 @@ const benches: Bench[] = [
   <section class="repro">
     <div class="repro__col">
       <h2>From a clean checkout</h2>
-      <pre><code>git clone https://github.com/shaoyanji/fibtransponder
+      <pre><code># Requires Go 1.25.7 or newer
+git clone https://github.com/shaoyanji/fibtransponder
 cd fibtransponder
 
 # The canonical check: vet, tests, conformance
@@ -176,9 +177,10 @@ make ci
 # Benchmarks, with memory statistics
 go test -bench . -benchmem ./internal/fsvm
 go test -bench=BenchmarkClassify -benchmem ./internal/deltaqueue
-go test -bench . -benchmem ./internal/signal/wht ./internal/signal/fft</code></pre>
+go test -bench . -benchmem ./internal/signal/wht ./internal/signal/fft
+go test -bench . -benchmem ./internal/bitrope ./internal/calibration</code></pre>
       <p class="prose">
-        Those are the invocations recorded in <code>docs/BENCHMARKS.md</code>. The goldens that
+        See <code>docs/BENCHMARKS.md</code> for the recorded measurements. The goldens that
         matter for correctness are the tests, not the benchmarks: state size, the nested-width
         invariant, the marker preconditions, and the sketch entropy floor.
       </p>
@@ -189,12 +191,12 @@ go test -bench . -benchmem ./internal/signal/wht ./internal/signal/fft</code></p
       <pre><code># Build the WebAssembly module the demos call
 make wasm
 #   → portfolio/public/wasm/fibtransponder.wasm
-#     (+ .br, .gz, and a vendored wasm_exec.js)
+#     (+ .gz, wasm_exec.js, and .br if brotli is installed)
 
-# Build the site
+# Build the site (CI uses Node.js 22)
 cd portfolio
-npm install
-npm run build      # → portfolio/dist</code></pre>
+npm ci
+npm run build      # → dist/</code></pre>
       <p class="prose">
         The shim lives in <code>internal/wasmapi</code> and is plain Go with no
         <code>syscall/js</code>, so it is unit tested natively as part of <code>make ci</code>. The
@@ -221,9 +223,10 @@ npm run build      # → portfolio/dist</code></pre>
         dense in exactly those characters. See <a href={withBase('/demo/width-axis')}>the width demo</a>.
       </li>
       <li>
-        <strong>The threshold axis is untested, not proven independent.</strong> No marker fires on
-        any of the repository's corpora at any of the 9 width/threshold configurations, so nothing
-        can be concluded from them.
+        <strong>Threshold independence remains open.</strong> None of the nine original
+        configurations emitted markers on the original samples. Shorter marker intervals produced
+        rank reversals, but each reversal failed to repeat in at least one window; see
+        <code>REPORT_STRUCTURAL.md</code>.
       </li>
       <li>
         <strong>The image codec mostly expands its input.</strong> A Hilbert curve is fractal, so

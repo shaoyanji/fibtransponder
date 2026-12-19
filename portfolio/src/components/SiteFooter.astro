@@ -10,9 +10,9 @@ const year = new Date().getFullYear();
       <section>
         <h2 class="label">What this is</h2>
         <p>
-          A Fibonacci-radix streaming state machine: <strong>~30 ns per input bit</strong>,
-          <strong>zero heap allocations</strong>, and a <strong>96-byte state</strong> that does not
-          grow with stream length.
+          A Fibonacci-radix streaming state machine: <strong>~30 ns per input bit</strong> in a
+          baseline benchmark, and a <strong>96-byte state</strong> that does not grow with stream
+          length.
         </p>
       </section>
 
@@ -25,18 +25,17 @@ const year = new Date().getFullYear();
       </section>
 
       <section>
-        <h2 class="label">Every number is computed</h2>
+        <h2 class="label">Live demos, published measurements</h2>
         <p>
-          Nothing on this site is a recorded screenshot or a hard-coded fixture. The interactive
-          demos call this repository's own Go, compiled to WebAssembly, so the figures are the same
-          ones <code>make ci</code> asserts on.
+          The interactive demos call this repository's Go code through WebAssembly. The headline
+          figures and benchmark table are static summaries.
         </p>
       </section>
     </div>
 
     <div class="base">
       <p>
-        <span class="num">Go {Astro.locals?.goVersion ?? '1.25'}</span> ·
+        <span class="num">Go {Astro.locals?.goVersion ?? '1.25.7+'}</span> ·
         <span class="num">MIT</span> ·
         <a href="https://github.com/shaoyanji/fibtransponder">shaoyanji/fibtransponder</a>
       </p>
