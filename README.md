@@ -78,6 +78,8 @@ go test ./... -count=1
 ## Repo guide
 
 - `docs/SPEC.md` — source-of-truth FSVM semantics and explicit open questions
+- `docs/FSVM_KERNEL.md` — the reusable FSVM kernel contract and the standalone implementation at `shaoyanji/fsvm-kernel`
+- `docs/BAGUA.md` — Bagua tag annotation for DILATE / MARKER events (annotation only)
 - `HANDOFF_VISION.md` — canonical research-direction document
 - `REPORT_CORPUS.md` — evidence that seed-only calibration is falsified
 - `REPORT_STRUCTURAL.md` — evidence that structural calibration via width is demonstrated
