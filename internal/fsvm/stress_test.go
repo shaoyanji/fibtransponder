@@ -4,11 +4,11 @@ import (
 	"testing"
 )
 
-// adversarialWord produces a worst-case mixed pattern:
-// frequent 11 adjacencies (dilations) and long zero runs (markers).
+// adversarialWord returns a dense-dilation word: "11" followed by only 6 zeros,
+// repeated. The zero runs are too short to ever emit a marker, so this word
+// does not exercise marker cadence; see adversarial_bench_test.go for
+// long-zero-run patterns.
 func adversarialWord(i int) uint64 {
-	// Pattern: groups of 2 ones followed by 6 zeros.
-	// This maximizes both dilations and marker cadence.
 	return 0x0303030303030303 // 00000011 repeated
 }
 
@@ -76,11 +76,17 @@ func BenchmarkExtractorHighEventRate(b *testing.B) {
 func BenchmarkStepWithExtractorAdversarial(b *testing.B) {
 	s := New()
 	ex := NewExtractor(DefaultExtractorConfig())
+	var events int
+	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		bit := byte(i & 3 >> 1) // 0,0,1,1 repeating
-		_, _ = StepWithExtractor(s, bit, ex)
+		var feats []FeatureEvent
+		s, feats = StepWithExtractor(s, bit, ex) // thread state through
+		events += len(feats)
 	}
+	sinkInt = events
+	sinkState = s
 }
 
 // Long-stream stability: does performance degrade over millions of bits?
