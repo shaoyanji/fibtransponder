@@ -32,9 +32,13 @@ package adapter
 
 import (
 	"errors"
+	mbits "math/bits"
 	"sync"
 
+	"github.com/shaoyanji/fibtransponder/internal/signal/autocorr"
+	"github.com/shaoyanji/fibtransponder/internal/signal/fft"
 	"github.com/shaoyanji/fibtransponder/internal/signal/multiscale"
+	"github.com/shaoyanji/fibtransponder/internal/signal/wht"
 	"github.com/shaoyanji/fibtransponder/internal/signal/window"
 )
 
@@ -130,6 +134,14 @@ func (c PipelineConfig) Validate() error {
 	}
 	if c.QuantLevels < 2 {
 		return errors.New("quant levels must be >= 2")
+	}
+	if c.Transform > TransformAutocorr {
+		return errors.New("unknown transform")
+	}
+	if c.Transform == TransformFFT || c.Transform == TransformWHT {
+		if c.FrameSize < 2 || c.FrameSize&(c.FrameSize-1) != 0 {
+			return errors.New("fft/wht transforms require frame size to be a power of two >= 2")
+		}
 	}
 	return nil
 }
@@ -315,6 +327,8 @@ func (p *Pipeline) processFrame() {
 	// Apply transform
 	before := len(p.out)
 	switch p.cfg.Transform {
+	case TransformNone:
+		p.quantizeDirect(frame)
 	case TransformFFT:
 		p.quantizeFFT(frame)
 	case TransformWHT:
@@ -331,47 +345,28 @@ func (p *Pipeline) processFrame() {
 	}
 }
 
-// quantizeDirect thresholds each sample independently.
-func (p *Pipeline) quantizeDirect(frame []float64) {
+// thresholdBits maps each sample to 1 if sample >= cfg.Threshold, else 0.
+// A Threshold of 0 means the default midpoint 0.5.
+func (p *Pipeline) thresholdBits(frame []float64) []byte {
 	thr := p.cfg.Threshold
 	if thr == 0 {
 		thr = 0.5 // default midpoint
 	}
-	for _, v := range frame {
+	bits := make([]byte, len(frame))
+	for i, v := range frame {
 		if v >= thr {
-			p.out = append(p.out, 1)
-		} else {
-			p.out = append(p.out, 0)
+			bits[i] = 1
 		}
 	}
+	return bits
 }
 
-// quantizeFFT runs a simple spectral energy → bit encoding.
-// For now: high energy in upper half of spectrum → 1, else 0.
-// This is a placeholder for richer spectral tokenization.
-func (p *Pipeline) quantizeFFT(frame []float64) {
-	// TODO: integrate internal/signal/fft for real spectral analysis
-	// For now, use a crude energy ratio as proof of concept.
-	var lowEnergy, highEnergy float64
-	mid := len(frame) / 2
-	for i, v := range frame {
-		if i < mid {
-			lowEnergy += v * v
-		} else {
-			highEnergy += v * v
-		}
-	}
-	total := lowEnergy + highEnergy
-	if total == 0 {
-		p.out = append(p.out, 0)
-		return
-	}
-	ratio := highEnergy / total
-	// Quantize ratio into bits based on QuantLevels
+// emitThermometer appends QuantLevels-1 bits for a ratio in [0,1].
+// Bit i (0-indexed) is 1 iff ratio >= (i+1)/QuantLevels.
+func (p *Pipeline) emitThermometer(ratio float64) {
 	levels := p.cfg.QuantLevels
 	for i := 0; i < levels-1; i++ {
-		thr := float64(i+1) / float64(levels)
-		if ratio >= thr {
+		if ratio >= float64(i+1)/float64(levels) {
 			p.out = append(p.out, 1)
 		} else {
 			p.out = append(p.out, 0)
@@ -379,26 +374,113 @@ func (p *Pipeline) quantizeFFT(frame []float64) {
 	}
 }
 
-// quantizeWHT uses Walsh-Hadamard energy concentration.
-func (p *Pipeline) quantizeWHT(frame []float64) {
-	// TODO: integrate internal/signal/wht
-	// Placeholder: same as direct for now
-	p.quantizeDirect(frame)
+// quantizeDirect thresholds each sample independently (see thresholdBits).
+// Output arity: FrameSize bits.
+func (p *Pipeline) quantizeDirect(frame []float64) {
+	p.out = append(p.out, p.thresholdBits(frame)...)
 }
 
-// quantizeAutocorr uses lag-1 correlation sign.
+// quantizeFFT emits a thermometer code of the high-frequency share of the
+// spectral power of the raw (already windowed) frame. It is an energy-ratio
+// quantizer only.
+//
+// Computation: FFT of the frame, power per bin. Only bins 1..n/2 inclusive
+// are used: DC (bin 0) and the mirror bins above n/2 are excluded. With
+// m = n/2 usable bins, the low band is the first m/2 bins (1..m/2) and the
+// high band is the remainder (m/2+1..n/2). ratio = high/(low+high), or 0 if
+// the total is 0 (so silence yields all zeros).
+//
+// Output arity: QuantLevels-1 bits (see emitThermometer). Requires FrameSize
+// to be a power of two >= 2 (enforced by Validate).
+func (p *Pipeline) quantizeFFT(frame []float64) {
+	n := len(frame)
+	buf := make([]complex128, n)
+	for i, v := range frame {
+		buf[i] = complex(v, 0)
+	}
+	fft.FFT(buf)
+	pow := make([]float64, n)
+	fft.PowerInto(pow, buf)
+
+	m := n / 2
+	split := m / 2 // bins 1..split are low, split+1..m are high
+	var low, high float64
+	for k := 1; k <= m; k++ {
+		if k <= split {
+			low += pow[k]
+		} else {
+			high += pow[k]
+		}
+	}
+	p.emitThermometer(ratioOf(high, low+high))
+}
+
+// quantizeWHT emits a thermometer code of the high-sequency share of the
+// Walsh-Hadamard power of the thresholded frame. It is an energy-ratio
+// quantizer only.
+//
+// The frame is thresholded to bits (amplitude beyond the threshold is
+// discarded), mapped to +/-1, and transformed with wht.FWHT. FWHT yields
+// coefficients in natural (Hadamard) order, so each index is first mapped to
+// its sequency rank (bit-reverse, then Gray-decode); rank 0 is the constant
+// term. Coefficient 0 (DC-like) is excluded. Of ranks 1..n-1, low is
+// 1..n/2-1 and high is n/2..n-1. ratio = high/(low+high), or 0 if the total
+// is 0.
+//
+// Output arity: QuantLevels-1 bits. This intentionally differs from the
+// earlier placeholder, which emitted FrameSize direct bits. Requires
+// FrameSize to be a power of two >= 2 (enforced by Validate).
+func (p *Pipeline) quantizeWHT(frame []float64) {
+	n := len(frame)
+	bits := p.thresholdBits(frame)
+	a := make([]int, n)
+	wht.FillBoolToBipolar(a, bits)
+	wht.FWHT(a)
+	pow := make([]int64, n)
+	wht.PowerInto(pow, a)
+
+	width := mbits.Len(uint(n)) - 1 // log2(n)
+	var low, high float64
+	for k := 1; k < n; k++ {
+		rank := sequencyRank(k, width)
+		if rank < n/2 {
+			low += float64(pow[k])
+		} else {
+			high += float64(pow[k])
+		}
+	}
+	p.emitThermometer(ratioOf(high, low+high))
+}
+
+// sequencyRank converts a natural-order Walsh-Hadamard index (width bits)
+// to its sequency rank: bit-reverse, then Gray-decode.
+func sequencyRank(k, width int) int {
+	r := int(mbits.Reverse(uint(k)) >> (mbits.UintSize - width))
+	for s := 1; s < width; s <<= 1 {
+		r ^= r >> s
+	}
+	return r
+}
+
+func ratioOf(num, total float64) float64 {
+	if total == 0 {
+		return 0
+	}
+	return num / total
+}
+
+// quantizeAutocorr emits one bit from the lag-1 autocorrelation of the
+// thresholded frame (amplitude beyond the threshold is discarded):
+// 1 if autocorr.AtLag(bits, 1) >= 0, else 0 (zero maps to 1). QuantLevels
+// does not apply; output arity is always 1 bit. Frames with fewer than 2
+// samples emit 0.
 func (p *Pipeline) quantizeAutocorr(frame []float64) {
-	// TODO: integrate internal/signal/autocorr
-	// Placeholder: lag-1 sign
 	if len(frame) < 2 {
 		p.out = append(p.out, 0)
 		return
 	}
-	var sum float64
-	for i := 1; i < len(frame); i++ {
-		sum += frame[i] * frame[i-1]
-	}
-	if sum >= 0 {
+	r := autocorr.AtLag(p.thresholdBits(frame), 1)
+	if r >= 0 {
 		p.out = append(p.out, 1)
 	} else {
 		p.out = append(p.out, 0)
@@ -411,12 +493,12 @@ func (p *Pipeline) quantizeAutocorr(frame []float64) {
 
 // Stats reports pipeline performance.
 type Stats struct {
-	Medium       string
-	FrameSize    int
-	Overlap      int
-	Transform    string
+	Medium          string
+	FrameSize       int
+	Overlap         int
+	Transform       string
 	FramesProcessed uint64
-	QueueDepth   int // bits currently queued
+	QueueDepth      int // bits currently queued
 }
 
 // Stats returns a snapshot of pipeline telemetry.
@@ -424,12 +506,12 @@ func (p *Pipeline) Stats() Stats {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return Stats{
-		Medium:       p.cfg.Medium.String(),
-		FrameSize:    p.cfg.FrameSize,
-		Overlap:      p.cfg.Overlap,
-		Transform:    p.cfg.Transform.String(),
+		Medium:          p.cfg.Medium.String(),
+		FrameSize:       p.cfg.FrameSize,
+		Overlap:         p.cfg.Overlap,
+		Transform:       p.cfg.Transform.String(),
 		FramesProcessed: p.frameCount,
-		QueueDepth:   len(p.out) - p.outPos,
+		QueueDepth:      len(p.out) - p.outPos,
 	}
 }
 
