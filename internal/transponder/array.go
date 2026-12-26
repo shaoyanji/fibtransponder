@@ -1,14 +1,16 @@
-// Package transponder implements a fibtransponder array — multiple FSVM instances
+// Package transponder implements a fibtransponder array: multiple FSVM instances
 // with different ZobristSeed calibrations, processing the same bitstream.
 //
-// Each transponder owns its seed table. Different calibrations produce different
-// Sketch values and DILATE profiles from the same input, analogous to how
-// different hair cells in the cochlea resonate at different frequencies.
+// Each transponder owns its seed table. The seeds feed only the Zobrist Sketch
+// fold, so different calibrations yield different Sketch values from the same
+// input. DILATE and marker decisions depend only on the input bits and window
+// state, so every transponder produces identical Dilations, Markers and R.
+// A calibration is a sketch identity, not a sensitivity profile.
 package transponder
 
 import "github.com/shaoyanji/fibtransponder/internal/fsvm"
 
-// Calibration defines a transponder's sensitivity profile.
+// Calibration defines a transponder's sketch identity (its Zobrist seed table).
 type Calibration struct {
 	Name  string
 	Seeds [2]uint64 // [bit0_seed, bit1_seed]
