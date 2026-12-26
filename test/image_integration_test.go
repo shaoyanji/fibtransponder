@@ -1,5 +1,4 @@
 //go:build legacy
-// +build legacy
 
 package test
 
@@ -7,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -19,48 +17,10 @@ import (
 	sessionpkg "github.com/shaoyanji/fibtransponder/internal/session" // Import new session package
 )
 
-// createCheckerboardImage creates an 8x8 checkerboard image.
-// If makePNG is true, it creates a PNG, otherwise a JPEG.
-func createCheckerboardImage(t *testing.T, filename string, makePNG bool) string {
-	const size = 8
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
-
-	black := color.RGBA{0, 0, 0, 255}
-	white := color.RGBA{255, 255, 255, 255}
-
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			if (x+y)%2 == 0 {
-				img.Set(x, y, black)
-			} else {
-				img.Set(x, y, white)
-			}
-		}
-	}
-
-	tempDir := t.TempDir()
-	filePath := filepath.Join(tempDir, filename)
-	file, err := os.Create(filePath)
-	if err != nil {
-		t.Fatalf("Failed to create image file: %v", err)
-	}
-	defer file.Close()
-
-	if makePNG {
-		err = png.Encode(file, img)
-	} else {
-		err = jpeg.Encode(file, img, &jpeg.Options{Quality: 100})
-	}
-	if err != nil {
-		t.Fatalf("Failed to encode image: %v", err)
-	}
-	return filePath
-}
-
 func TestImageBitstreamProcessing(t *testing.T) {
 	// Create sample image files
-	pngPath := createCheckerboardImage(t, "checkerboard.png", true)
-	jpegPath := createCheckerboardImage(t, "checkerboard.jpeg", false)
+	pngPath := CreateCheckerboardImage(t, "checkerboard.png", true)
+	jpegPath := CreateCheckerboardImage(t, "checkerboard.jpeg", false)
 
 	tests := []struct {
 		name      string
@@ -94,6 +54,7 @@ func TestImageBitstreamProcessing(t *testing.T) {
 			if err := session.ProcessBits(bitstream); err != nil {
 				t.Fatalf("Session.ProcessBits failed for %s: %v", tt.imagePath, err)
 			}
+			session.RefreshOutputs()
 
 			// 3. Assert analysis results from image_analyzer extension
 			if session.ProcessedBits != expectedBitstreamLen {
@@ -144,13 +105,15 @@ func TestImageBitstreamProcessing(t *testing.T) {
 				}
 			}
 			if entropyOutput == nil {
-				t.Logf("Entropy Estimate extension output not found.")
+				t.Fatalf("Entropy Estimate extension output not found.")
 			} else {
-				// A checkerboard has high entropy
-				if !strings.Contains(entropyOutput.Lines[0], "0.00") && !strings.Contains(entropyOutput.Lines[0], "1.00") {
-					t.Logf("Entropy Estimate for %s: %s (expected non-extreme)", tt.imagePath, entropyOutput.Lines[0])
-				} else {
-					t.Errorf("Entropy Estimate for %s was extreme (0.00 or 1.00), expected non-extreme for checkerboard.", tt.imagePath)
+				// The estimator reports entropy of the final 6-bit window only.
+				// The checkerboard's Hilbert bitstream has period 4 (0110...),
+				// so the final window is 100110: 3 ones in 6 bits, entropy
+				// exactly 1.00 (the maximum). The original assertion expected
+				// a non-extreme value and could never pass for this image.
+				if !strings.Contains(entropyOutput.Lines[0], "1.00") {
+					t.Errorf("Entropy Estimate for %s = %q, want window entropy 1.00 for checkerboard.", tt.imagePath, entropyOutput.Lines[0])
 				}
 			}
 
@@ -201,6 +164,7 @@ func TestUniformImageProcessing(t *testing.T) {
 	if err := session.ProcessBits(bitstream); err != nil {
 		t.Fatalf("Session.ProcessBits failed for uniform image: %v", err)
 	}
+	session.RefreshOutputs()
 
 	var imageAnalyzerOutput *extension.Output
 	for _, output := range session.ExtensionOutputs { // Use session.ExtensionOutputs

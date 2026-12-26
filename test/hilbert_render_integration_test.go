@@ -1,5 +1,4 @@
 //go:build legacy
-// +build legacy
 
 package test
 
@@ -93,7 +92,8 @@ func TestHilbertRenderFullPipeline(t *testing.T) {
 		t.Fatalf("fib_coder.Decode failed: %v", err)
 	}
 
-	decompressedBitstream := decompressedBitBuf.String() // BitStringToBytes writes '0's and '1's
+	// Decode writes packed MSB-first bits; expand to an ASCII bit string.
+	decompressedBitstream := unpackBits(decompressedBitBuf.Bytes(), int(decodedOriginalBitLen))
 
 	// 4. Verify the decompressed bitstream against the expected bitstream
 	expectedBitstream, err := image_hilbert.GenerateBitstream(pngPath, hilbertOrder, binarizationThreshold)
@@ -130,7 +130,3 @@ func findDiffIndex(s1, s2 string) string {
 	}
 	return "no difference"
 }
-
-// Ensure createCheckerboardImage is accessible by this package. It should be in test_utils.go.
-// (Not part of this file, just a note for context.)
-// GenerateExpectedBitstream is also in test_utils.go.
