@@ -23,7 +23,6 @@ func Encode(input io.Reader, output io.Writer, originalLenInBits uint64) error {
 
 	br := bitio.NewBitReader(input)
 	bw := bitio.NewBitWriter(output)
-	defer bw.Flush() // Ensure any partial byte is written at the end
 
 	if originalLenInBits == 0 { // Handle empty original file
 		// Encode length 1 (for N=0+1)
@@ -37,7 +36,7 @@ func Encode(input io.Reader, output io.Writer, originalLenInBits uint64) error {
 		if err := bw.WriteString("011"); err != nil { // Suffix with marker
 			return err
 		}
-		return nil
+		return flushWriter(bw)
 	}
 
 	// Read first bit to initialize currentRunType
@@ -77,6 +76,14 @@ func Encode(input io.Reader, output io.Writer, originalLenInBits uint64) error {
 		}
 	}
 
+	return flushWriter(bw)
+}
+
+// flushWriter writes any partial byte and wraps a failure with context.
+func flushWriter(bw *bitio.BitWriter) error {
+	if err := bw.Flush(); err != nil {
+		return fmt.Errorf("failed to flush bit writer: %w", err)
+	}
 	return nil
 }
 
@@ -116,7 +123,6 @@ func Decode(input io.Reader, output io.Writer) (uint64, error) {
 
 	br := bitio.NewBitReader(input)
 	bw := bitio.NewBitWriter(output)
-	defer bw.Flush() // Ensure any partial byte is written at the end
 
 	decodedBitsCount := uint64(0)
 	for decodedBitsCount < originalLengthInBits {
@@ -157,17 +163,23 @@ func Decode(input io.Reader, output io.Writer) (uint64, error) {
 		}
 		runCount := runCountPlusOne - 1
 
+		// Reject runs that would run past the header's bit count.
+		if uint64(runCount) > originalLengthInBits-decodedBitsCount {
+			return 0, fmt.Errorf("run length %d exceeds remaining %d bits of header length %d",
+				runCount, originalLengthInBits-decodedBitsCount, originalLengthInBits)
+		}
+
 		// Append bits based on type and length
 		for i := 0; i < runCount; i++ {
 			if err := bw.WriteBit(runTypeBit); err != nil {
 				return 0, err
 			}
 			decodedBitsCount++
-			if decodedBitsCount == originalLengthInBits { // Stop if we've reached original length
-				break
-			}
 		}
 	}
 
+	if err := flushWriter(bw); err != nil {
+		return 0, err
+	}
 	return originalLengthInBits, nil
 }
