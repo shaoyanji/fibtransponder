@@ -5,7 +5,7 @@
 [![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev/)
 [![Status](https://img.shields.io/badge/status-v0.1.1%20public%20surface%20sync-blue)](#status)
 [![Spec](https://img.shields.io/badge/spec-docs%2FSPEC.md-blue)](docs/SPEC.md)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MITNC--1.1-green.svg)](LICENSE)
 
 `fibtransponder` `v0.1.1` is a public-surface consistency release on top of the `v0.1.0` research baseline for a lower-level tokenization / semantic substrate experiment built around a Fibonacci-radix streaming state machine. The repo is intended as a testable substrate for lower-level stream sensing relevant to tokenization and semantic harness research, not as a finished model stack or product layer.
 

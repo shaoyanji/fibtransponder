@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- README license badge corrected from MIT to MITNC-1.1, matching the relicense in `LICENSE`.
+
 ## [0.1.1] - 2026-04-03
 
 Polish/sync release to align the public repo surface with the released research baseline.
