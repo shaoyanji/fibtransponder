@@ -1,3 +1,7 @@
+// Package render is an experimental, unused placeholder.
+//
+// Nothing in the repo imports it. Render returns the summary unchanged with
+// nil exemplars, and exemplar extraction is unimplemented.
 package render
 
 // Renderer is intentionally budgeted and returns summaries + exemplars.
