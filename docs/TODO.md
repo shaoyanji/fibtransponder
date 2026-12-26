@@ -13,7 +13,8 @@
 - [x] Implement `ApplyDelta` + `ApplyDeltaTarget` + `ApplyDeltaMerge` (`apply.go`)
 - [x] Implement all 8 invariant conformance tests (`conformance_test.go`)
 - [x] Implement all 12 benchmark variants (classifier + queue)
-- [ ] Wire CI targets for conformance + benchmarks
+- [x] Wire CI target for conformance (`.github/workflows/ci.yml` runs `make ci`; Makefile `ci` = `vet test conformance`)
+- [ ] Wire CI target for benchmarks (a `make bench` target exists, but it is not invoked by `ci.yml` or `make ci`)
 
 ## Chore — Codex mechanical-only pass (deferred)
 - [ ] Run Codex with the mechanical guardrails prompt (spec-to-code only; no semantic invention)

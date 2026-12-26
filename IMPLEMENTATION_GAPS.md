@@ -19,7 +19,7 @@ Scope: mechanical gap inventory against `delta-queue-spec (2).md` and `delta-cla
 6. ~~`PromotionQuota` contract~~ (done 2026-03-13 — interface + `FixedQuota`)
 7. ~~`ApplyDelta` idempotent translation + revalidation wiring~~ (done 2026-03-13 — `apply.go`)
 8. ~~All `Revalidate*` predicate logic~~ (done 2026-03-13 — `revalidate.go`)
-9. Frontier derivation/replay support from append-only log.
+9. ~~Frontier derivation/replay support from append-only log~~ (done — `ReplayMemOp`/`ReplayOps`/`ReplayLog` in `internal/deltaqueue/replay.go` derive frontier + log from genesis; covered by `replay_test.go`)
 10. Materialize-eligible handoff set wiring.
 
 ## Spec consistency TODOs

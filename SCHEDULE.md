@@ -1,5 +1,7 @@
 # Fibtransponder ICLR 2027 Publication Schedule
 
+> **STATUS: HISTORICAL / STALE (as of 2026-12-26).** Every date below (May-Dec 2026, including the ICLR 2027 abstract/paper window of Sep 18-23, 2026) has passed. This file does not record whether any milestone was completed or submitted, and no checkbox below has been updated. A new target needs an author decision. The original schedule is kept unchanged below for the record.
+
 **Target:** ICLR 2027 (abstract ~Sep 18, paper ~Sep 23, 2026)
 **Current state:** Complete draft with experiments, references, limitations. Needs polish and external review.
 

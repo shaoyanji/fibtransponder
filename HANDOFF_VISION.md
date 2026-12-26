@@ -267,7 +267,9 @@ Or shorter: **"The Language Ear: Analog Tokenization via Fibtransponder Arrays"*
 
 ## 7. Next Steps (Concrete)
 
-### Immediate: Fix the Zobrist placement
+### Immediate: Fix the Zobrist placement — DONE
+
+**Status:** Done. Section 11 records the Zobrist-in-core relocation as accepted 2026-03-14; `internal/fsvm/fsvm.go` folds `Sketch` in `Step`, and the classifier reads `core.Sketch` read-only. The text below is the original plan, kept for history.
 
 **Goal:** Move Zobrist sketch from classifier sidecar into FSVM core.
 

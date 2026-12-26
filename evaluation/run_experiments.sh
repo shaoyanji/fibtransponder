@@ -3,6 +3,11 @@ set -euo pipefail
 
 # Fibtransponder Evaluation Pipeline
 # This script runs all experiments and generates raw data for the evaluation report.
+# NOTE: The orthogonality / second-axis experiments are historical. Their
+# independence interpretation has been withdrawn (see README.md and
+# HANDOFF_VISION.md sections 11-12): widths are nested thresholds on 1-run
+# length, not an independent axis, and the marker threshold axis is untested
+# pending replication. The logs record observed event rates only.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
@@ -14,13 +19,13 @@ echo "=== Fibtransponder Evaluation Pipeline ==="
 echo "Output directory: $OUTPUT_DIR"
 echo ""
 
-# Run orthogonality experiment (2D calibration grid)
-echo "[1/3] Running 2D calibration orthogonality experiment..."
+# Run historical width x threshold rate grid (test name retains legacy "Orthogonality")
+echo "[1/3] Running historical 2D width/threshold rate-grid experiment (independence claim withdrawn)..."
 go test -v -run TestOrthogonality ./internal/calibration/ -count=1 > "$OUTPUT_DIR/orthogonality.log" 2>&1
 echo "      -> $OUTPUT_DIR/orthogonality.log"
 
-# Run second axis independence experiment
-echo "[2/3] Running second-axis independence experiment..."
+# Run historical second-axis rate experiment (test name retains legacy "Independence")
+echo "[2/3] Running historical second-axis rate experiment (independence claim withdrawn)..."
 go test -v -run TestSecondAxisIndependence ./internal/calibration/ -count=1 > "$OUTPUT_DIR/second_axis.log" 2>&1
 echo "      -> $OUTPUT_DIR/second_axis.log"
 
