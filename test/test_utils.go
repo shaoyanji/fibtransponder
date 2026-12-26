@@ -1,3 +1,5 @@
+//go:build legacy
+
 package test
 
 import (
@@ -59,4 +61,30 @@ func GenerateExpectedBitstream(t *testing.T, imagePath string, hilbertOrder int,
 		t.Fatalf("GenerateBitstream failed: %v", err)
 	}
 	return bitstream
+}
+
+// packBitString packs an ASCII '0'/'1' string into bytes, MSB-first, with the
+// final byte zero-padded. fib_coder.Encode consumes this packed form.
+func packBitString(s string) []byte {
+	out := make([]byte, (len(s)+7)/8)
+	for i := 0; i < len(s); i++ {
+		if s[i] == '1' {
+			out[i/8] |= 1 << uint(7-i%8)
+		}
+	}
+	return out
+}
+
+// unpackBits expands packed MSB-first bytes into an ASCII '0'/'1' string of
+// n bits, ignoring padding bits in the final byte.
+func unpackBits(b []byte, n int) string {
+	out := make([]byte, n)
+	for i := 0; i < n; i++ {
+		if b[i/8]&(1<<uint(7-i%8)) != 0 {
+			out[i] = '1'
+		} else {
+			out[i] = '0'
+		}
+	}
+	return string(out)
 }

@@ -1,5 +1,4 @@
 //go:build legacy
-// +build legacy
 
 package test
 
@@ -9,17 +8,16 @@ import (
 	"math/rand"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/shaoyanji/fibtransponder/internal/fib_coder"
 )
 
 // Helper function to generate random bitstreams
-func generateRandomBitstream(length int) string {
+func generateRandomBitstream(rng *rand.Rand, length int) string {
 	var sb strings.Builder
 	sb.Grow(length)
 	for i := 0; i < length; i++ {
-		if rand.Intn(2) == 0 {
+		if rng.Intn(2) == 0 {
 			sb.WriteByte('0')
 		} else {
 			sb.WriteByte('1')
@@ -29,11 +27,11 @@ func generateRandomBitstream(length int) string {
 }
 
 // Helper function to generate a bitstream with long runs of zeros
-func generateSparseBitstream(length int, oneDensity float64) string {
+func generateSparseBitstream(rng *rand.Rand, length int, oneDensity float64) string {
 	var sb strings.Builder
 	sb.Grow(length)
 	for i := 0; i < length; i++ {
-		if rand.Float64() < oneDensity {
+		if rng.Float64() < oneDensity {
 			sb.WriteByte('1')
 		} else {
 			sb.WriteByte('0')
@@ -43,7 +41,7 @@ func generateSparseBitstream(length int, oneDensity float64) string {
 }
 
 func TestLosslessCompression(t *testing.T) {
-	rand.Seed(time.Now().UnixNano())
+	rng := rand.New(rand.NewSource(1))
 
 	testCases := []struct {
 		name     string
@@ -58,17 +56,17 @@ func TestLosslessCompression(t *testing.T) {
 		{"MixedShort", "0010110001"},
 		{"LongZeros", "000000000010000000001"}, // Long run of zeros
 		{"LongOnes", "111111111111111111111"},  // Long run of ones (bad for this scheme)
-		{"MediumRandom", generateRandomBitstream(100)},
-		{"LongRandom", generateRandomBitstream(1000)},
-		{"MediumSparse", generateSparseBitstream(100, 0.1)}, // 10% ones
-		{"LongSparse", generateSparseBitstream(1000, 0.05)}, // 5% ones
+		{"MediumRandom", generateRandomBitstream(rng, 100)},
+		{"LongRandom", generateRandomBitstream(rng, 1000)},
+		{"MediumSparse", generateSparseBitstream(rng, 100, 0.1)}, // 10% ones
+		{"LongSparse", generateSparseBitstream(rng, 1000, 0.05)}, // 5% ones
 		{"AllZerosLong", strings.Repeat("0", 100)},
 		{"AllOnesLong", strings.Repeat("1", 100)},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			originalReader := strings.NewReader(tc.original)
+			originalReader := bytes.NewReader(packBitString(tc.original))
 			compressedWriter := new(bytes.Buffer)
 
 			// Encode expects original length in bits
@@ -81,17 +79,17 @@ func TestLosslessCompression(t *testing.T) {
 			decompressedReader := new(bytes.Buffer)
 			compressedReader := bytes.NewReader(compressedWriter.Bytes())
 
-			_, err = fib_coder.Decode(compressedReader, decompressedReader)
+			decodedBitLen, err := fib_coder.Decode(compressedReader, decompressedReader)
 			if err != nil {
 				t.Fatalf("Decompressing failed: %v", err)
 			}
 
-			decompressed := decompressedReader.String()
+			decompressed := unpackBits(decompressedReader.Bytes(), int(decodedBitLen))
 
 			// Assert lossless
 			if decompressed != tc.original {
-				t.Errorf("Lossless check failed for original:\n  %s\nCompressed:\n  %s\nDecompressed:\n  %s",
-					tc.original, compressedWriter.String(), decompressed)
+				t.Errorf("Lossless check failed for original:\n  %s\nCompressed length: %d bytes\nDecompressed:\n  %s",
+					tc.original, compressedWriter.Len(), decompressed)
 			}
 
 			// Measure compression ratio
@@ -104,16 +102,6 @@ func TestLosslessCompression(t *testing.T) {
 			t.Logf("Original Len: %d, Compressed Len: %d, Ratio (Compressed/Original): %.2f",
 				int(originalLen), int(compressedLen), ratio)
 
-			// Log compression details for documentation
-			docString := fmt.Sprintf("\n--- Test Case: %s ---\n", tc.name)
-			docString += fmt.Sprintf("Original Length: %d\n", int(originalLen))
-			docString += fmt.Sprintf("Compressed Length: %d\n", int(compressedLen))
-			docString += fmt.Sprintf("Compression Ratio (C/O): %.2f\n", ratio)
-			docString += fmt.Sprintf("Original:   %s\n", tc.original)
-			docString += fmt.Sprintf("Compressed: %s\n", compressedWriter.String()) // This will show raw bytes as string
-			docString += fmt.Sprintf("Decompressed: %s\n", decompressed)
-			docString += fmt.Sprintf("Lossless: %t\n", decompressed == tc.original)
-			// t.Log(docString) // This would print to test output. Not directly to docs/COMPRESSION.md
 		})
 	}
 }

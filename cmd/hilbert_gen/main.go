@@ -1,13 +1,12 @@
 package main
 
 import (
-	// Removed unused "bytes"
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/shaoyanji/fibtransponder/internal/fib_coder"
 	"github.com/shaoyanji/fibtransponder/internal/image_hilbert"
@@ -95,8 +94,9 @@ func Run(args []string) error {
 	// We just pass it the io.Reader and io.Writer.
 
 	// 4. Compress the bitstream using fib_coder.Encode
-	// Create an io.Reader from the generated bitstream string
-	bitstreamReader := strings.NewReader(bitstreamString)
+	// fib_coder.Encode consumes packed raw bits (MSB-first), not ASCII
+	// '0'/'1' characters, so pack the bitstream string before encoding.
+	bitstreamReader := bytes.NewReader(packBitString(bitstreamString))
 	originalBitLen := uint64(len(bitstreamString))
 
 	err = fib_coder.Encode(bitstreamReader, outFile, originalBitLen)
@@ -114,4 +114,16 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// packBitString packs an ASCII '0'/'1' string into bytes, MSB-first, with the
+// final byte zero-padded. This is the layout bitio.BitReader consumes.
+func packBitString(s string) []byte {
+	out := make([]byte, (len(s)+7)/8)
+	for i := 0; i < len(s); i++ {
+		if s[i] == '1' {
+			out[i/8] |= 1 << uint(7-i%8)
+		}
+	}
+	return out
 }

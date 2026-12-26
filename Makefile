@@ -1,7 +1,7 @@
 # Fibtransponder CI targets.
 # Canonical check: make ci
 
-.PHONY: test conformance bench ci vet evaluate report run_experiments calibrate2d langdemo wasm wasm-size wasm-compress site site-install site-build site-preview
+.PHONY: test test-legacy conformance bench ci vet evaluate report run_experiments calibrate2d langdemo wasm wasm-size wasm-compress site site-install site-build site-preview
 
 # Full CI pipeline (canonical).
 ci: vet test conformance
@@ -9,6 +9,11 @@ ci: vet test conformance
 # Run all tests.
 test:
 	go test ./... -count=1 -timeout=120s
+
+# Run the legacy tests in test/ (build tag "legacy"). Deliberately NOT part of
+# `ci`: they are excluded from CI and run only on demand. See test/README.md.
+test-legacy:
+	go test -tags legacy ./test/ -count=1 -timeout=120s
 
 # Run conformance tests only (invariants + StepsSince ordering).
 conformance:
