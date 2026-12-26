@@ -1,7 +1,7 @@
 # TODO
 
 ## Runtime delta/queue scaffolding (spec-conformance pass)
-- [x] Align mechanical constants/fields for `internal/deltaqueue/{types,flags,stubs}.go`
+- [x] Align mechanical constants/fields for `internal/deltaqueue/{types,flags}.go`
 - [x] Add compile-safe stubs without semantic behavior
 - [x] Keep/annotate `TODO(spec)` where frozen docs are ambiguous
 - [x] Resolve `DerivedDelta.StepsSince` spec mismatch between appendix and queue spec
@@ -20,7 +20,6 @@
 - [ ] Scope strictly to:
   - `internal/deltaqueue/types.go`
   - `internal/deltaqueue/flags.go`
-  - `internal/deltaqueue/stubs.go`
   - `internal/deltaqueue/spec_conformance_test.go`
 - [ ] Require output summary:
   1. files changed

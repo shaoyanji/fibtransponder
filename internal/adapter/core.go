@@ -2,6 +2,11 @@ package adapter
 
 // Package adapter is the universal bridge between the sensorium and FSVM.
 //
+// Status: EXPERIMENTAL. There are no production importers yet (only this
+// package's own pipeline_test.go), and the API may change. The FFT, WHT, and
+// autocorrelation quantizers are placeholders that do not yet integrate
+// internal/signal/fft, internal/signal/wht, or internal/signal/autocorr.
+//
 // Architecture
 //
 //	Sensorium (photonic, acoustic, electrical, visual)
