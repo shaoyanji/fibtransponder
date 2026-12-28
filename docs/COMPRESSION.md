@@ -219,3 +219,20 @@ All `TestLosslessCompression` assertions passed. This confirms that the current 
 ---
 **Iteration 12 End**
 ---
+
+---
+**Iteration 13: Codec Limits and Error Behaviour (2026-12-28)**
+---
+
+The on-disk format is unchanged (8-byte big-endian header, then per run: type bit, raw Zeckendorf word, `011`). The coder now enforces these limits:
+
+*   **Codeword length:** a raw word is at most `MaxCodewordBits` = 49 bits (top bit F_50, the largest entry in `fibNumbers`). The decoder stops after 49 + 3 bits without a `011` marker and returns an error, so malformed input cannot grow memory.
+*   **Value range:** `IntToFibonacciCode` accepts N up to `MaxEncodableValue` = F_51 - 1 = 20365011073 and errors above that. A run is coded as length + 1, so `MaxRunLength` = 20365011072 bits. `Encode` returns the error for longer runs.
+*   **Canonical words:** a raw word with a leading `0` is rejected. The empty word still errors in the decoder (N+1 = 0).
+*   **Overrun:** a decoded run longer than the remaining original length is an error instead of being truncated. A stream that ends before the header length is reached is also an error.
+*   **Header cap:** `Decode` rejects headers above `DefaultMaxOutputBits` (1<<33 bits, 1 GiB) before reading any codeword. `DecodeWithOptions(in, out, DecodeOptions{MaxOutputBits: n})` sets a different cap (0 means the default). `fibcompress decompress` exposes it as `--max-output-bytes <n>`.
+*   **Tests:** `internal/fib_coder/encoder_limits_test.go` covers each limit and includes `FuzzDecode`.
+
+---
+**Iteration 13 End**
+---

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	// Removed unused "io"
 	// Removed unused "strings"
 
@@ -20,6 +21,8 @@ func main() {
 	
 	// Parse flags for input/output files
 	var inputFile, outputFile string
+	maxOutputBytes := fib_coder.DefaultMaxOutputBits / 8
+	maxOutputSet := false
 	args := os.Args[2:] // Skip command
 	for i := 0; i < len(args); i++ {
 		if args[i] == "-i" && i+1 < len(args) {
@@ -27,6 +30,15 @@ func main() {
 			i++
 		} else if args[i] == "-o" && i+1 < len(args) {
 			outputFile = args[i+1]
+			i++
+		} else if args[i] == "--max-output-bytes" && i+1 < len(args) {
+			v, err := strconv.ParseUint(args[i+1], 10, 64)
+			if err != nil || v == 0 || v > ^uint64(0)/8 {
+				fmt.Fprintf(os.Stderr, "Error: invalid --max-output-bytes value %q (need a positive integer)\n", args[i+1])
+				os.Exit(1)
+			}
+			maxOutputBytes = v
+			maxOutputSet = true
 			i++
 		} else {
 			fmt.Fprintf(os.Stderr, "Unknown flag or argument: %s\n", args[i])
@@ -46,6 +58,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if maxOutputSet && command != "decompress" {
+		fmt.Fprintf(os.Stderr, "Error: --max-output-bytes only applies to decompress.\n")
+		os.Exit(1)
+	}
+
 	switch command {
 	case "compress":
 		err := handleCompress(inputFile, outputFile)
@@ -55,7 +72,7 @@ func main() {
 		}
 		fmt.Printf("Successfully compressed '%s' to '%s'\n", inputFile, outputFile)
 	case "decompress":
-		err := handleDecompress(inputFile, outputFile)
+		err := handleDecompress(inputFile, outputFile, maxOutputBytes)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error decompressing: %v\n", err)
 			os.Exit(1)
@@ -77,6 +94,7 @@ func printUsage() {
 	fmt.Println("Flags:")
 	fmt.Println("  -i <input_file>   Path to the input file")
 	fmt.Println("  -o <output_file>  Path to the output file")
+	fmt.Println("  --max-output-bytes <n>  decompress only: reject streams whose header declares more than n output bytes (default 1073741824)")
 }
 
 func handleCompress(inputFile, outputFile string) error {
@@ -103,7 +121,7 @@ func handleCompress(inputFile, outputFile string) error {
 	return fib_coder.Encode(in, out, originalLenInBits)
 }
 
-func handleDecompress(inputFile, outputFile string) error {
+func handleDecompress(inputFile, outputFile string, maxOutputBytes uint64) error {
 	in, err := os.Open(inputFile)
 	if err != nil {
 		return fmt.Errorf("failed to open input file '%s': %w", inputFile, err)
@@ -116,6 +134,6 @@ func handleDecompress(inputFile, outputFile string) error {
 	}
 	defer out.Close()
 
-	_, err = fib_coder.Decode(in, out) // Decode now returns originalLenInBits, but we don't need it here.
+	_, err = fib_coder.DecodeWithOptions(in, out, fib_coder.DecodeOptions{MaxOutputBits: maxOutputBytes * 8})
 	return err
 }

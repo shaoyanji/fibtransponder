@@ -5,6 +5,20 @@ import (
 	"strings"
 )
 
+// MaxCodewordBits is the longest raw Zeckendorf word (without the "011"
+// marker) the coder accepts. A word of L bits has its top bit at F_{L+1}, and
+// fibNumbers holds F_0..F_50, so L+1 <= 50 gives L <= 49.
+const MaxCodewordBits = 49
+
+// MaxEncodableValue is the largest N that IntToFibonacciCode can encode:
+// every N < F_51 has a Zeckendorf word whose top bit is at most F_50, so a
+// 49-bit word covers 1..F_51-1 = 20365011073.
+const MaxEncodableValue = 20365011073
+
+// MaxRunLength is the longest run Encode can represent. Runs are coded as
+// length+1, so it is MaxEncodableValue-1.
+const MaxRunLength = MaxEncodableValue - 1
+
 var fibNumbers []int // Precomputed Fibonacci numbers (0-indexed F[0]=0, F[1]=1, F[2]=1, F[3]=2...)
 
 func init() {
@@ -39,6 +53,9 @@ func IntToFibonacciCode(n int) (string, error) {
 			break
 		}
 	}
+	if n > MaxEncodableValue {
+		return "", fmt.Errorf("value %d exceeds maximum encodable value %d", n, MaxEncodableValue)
+	}
 	if largestFibIdx == 0 { // This case should only happen if n=0, which is handled above.
 		return "", fmt.Errorf("could not find largest fib number for %d (n>0 but no F_i >=2 <= n)", n)
 	}
@@ -58,7 +75,10 @@ func IntToFibonacciCode(n int) (string, error) {
 			codeBuilder.WriteByte('0')
 		}
 	}
-	
+	if currentValue != 0 {
+		return "", fmt.Errorf("internal error: could not represent %d as Zeckendorf (remainder %d)", n, currentValue)
+	}
+
 	// The generated code is highest F_i first. For N=6, this will be "1001" (F5,F4,F3,F2).
 	// This matches the test cases for raw code.
 	return codeBuilder.String(), nil
@@ -71,6 +91,13 @@ func IntToFibonacciCode(n int) (string, error) {
 func FibonacciCodeToInt(code string) (int, error) {
 	if code == "" {
 		return 0, nil
+	}
+
+	if code[0] != '1' {
+		return 0, fmt.Errorf("non-canonical fibonacci code '%s': leading '0'", code)
+	}
+	if len(code) > MaxCodewordBits {
+		return 0, fmt.Errorf("fibonacci code of %d bits exceeds maximum of %d", len(code), MaxCodewordBits)
 	}
 
 	n := 0
