@@ -78,7 +78,7 @@ Reading the table:
   (v1: about 3.3 times). This is not a compressor for random data.
 - The ratio table in `docs/COMPRESSION.md` (iterations 6 and 8: 1.60 random,
   0.44 sparse) does not reproduce against the current coder. The binary gives
-  3.38 (random) and 0.79 (5% sparse, 1000 bits). That table appears to
+  3.38 (random) and 0.74 (5% sparse, 8000-byte file). That table appears to
   predate the byte-level coder. This plan uses the measured numbers. The old
   table should be annotated, not silently edited (see PR 5).
 - Header and trailer cost (section 3 and 4) eat into the gain for tiny
